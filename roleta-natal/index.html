@@ -113,7 +113,7 @@
   .card {
     width: min(92vw, 760px);
     display: flex; flex-direction: column; align-items: center; gap: 2vmin;
-    padding: 5vmin 4vmin;
+    padding: 3.5vmin 4vmin;
     text-align: center;
     background: linear-gradient(160deg, #165c40, #0b3a28);
     border: .6vmin solid var(--gold);
@@ -122,11 +122,11 @@
     animation: pop .55s cubic-bezier(.2, 1.4, .4, 1) both;
   }
   @keyframes pop { from { transform: scale(.55); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-  .card .emoji { font-size: clamp(110px, 24vmin, 260px); line-height: 1; font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; }
-  .card.win .emoji { animation: wobble 1.1s ease-in-out infinite; }
+  #r-ill { width: clamp(140px, 27vmin, 340px); height: clamp(140px, 27vmin, 340px); filter: drop-shadow(0 1.2vmin 1.6vmin rgba(0,0,0,.45)); }
+  .card.win #r-ill { animation: wobble 1.1s ease-in-out infinite; }
   @keyframes wobble { 0%,100% { transform: rotate(-7deg) scale(1); } 50% { transform: rotate(7deg) scale(1.1); } }
   .kicker { font-family: var(--font-display); font-weight: 700; font-size: clamp(40px, 8vmin, 92px); color: var(--gold); line-height: 1; }
-  .prize { font-weight: 700; font-size: clamp(54px, 12vmin, 140px); line-height: 1.05; color: var(--cream); }
+  .prize { font-weight: 700; font-size: clamp(48px, 9.5vmin, 120px); line-height: 1.05; color: var(--cream); }
   .sub { font-weight: 500; font-size: clamp(26px, 4.6vmin, 52px); color: #cfe9d8; }
   #ok {
     appearance: none; cursor: pointer; margin-top: 1.5vmin;
@@ -141,11 +141,12 @@
 
   @media (prefers-reduced-motion: reduce) {
     .bulb, body.spinning .bulb { animation: none; }
-    .card.win .emoji { animation: none; }
+    .card.win #r-ill { animation: none; }
   }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
 <canvas id="snow"></canvas>
 
 <main class="layout">
@@ -169,7 +170,7 @@
 
 <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="r-prize">
   <div class="card" id="card">
-    <div class="emoji" id="r-emoji"></div>
+    <svg id="r-ill" viewBox="0 0 100 100" aria-hidden="true"><use id="r-use" href="#ill-noel"/></svg>
     <div class="kicker" id="r-kicker"></div>
     <div class="prize" id="r-prize"></div>
     <div class="sub" id="r-sub"></div>
@@ -186,17 +187,81 @@
   const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
   const PRIZES = {
-    noel:  { label: 'Papai Noel', emoji: '🎅', fill: '#c8102e', ink: '#ffffff', win: true,
+    noel:  { label: 'Papai Noel', lines: ['Papai', 'Noel'], emoji: '🎅', fill: '#c8102e', ink: '#ffffff', win: true,
              kicker: 'Parabéns!', sub: 'Você ganhou!', say: 'Parabéns! Você ganhou o Papai Noel!' },
-    doce1: { label: 'Doce 1', emoji: '🍬', fill: '#1e7a4c', ink: '#ffffff', win: true,
+    doce1: { label: 'Doce 1', lines: ['Doce 1'], fill: '#1e7a4c', ink: '#ffffff', win: true,
              kicker: 'Parabéns!', sub: 'Você ganhou!', say: 'Parabéns! Você ganhou o doce um!' },
-    doce2: { label: 'Doce 2', emoji: '🍭', fill: '#f2c14e', ink: '#3b1d00', win: true,
+    doce2: { label: 'Doce 2', lines: ['Doce 2'], fill: '#f2c14e', ink: '#3b1d00', win: true,
              kicker: 'Parabéns!', sub: 'Você ganhou!', say: 'Parabéns! Você ganhou o doce dois!' },
-    nada:  { label: 'Nada', emoji: '❄️', fill: '#f6f0e4', ink: '#6a1b2b', win: false,
-             kicker: 'Que pena!', sub: 'Não foi dessa vez', say: 'Que pena, não foi dessa vez. Tente de novo!' }
+    nada:  { label: 'Tente de novo!', lines: ['Tente de', 'novo!'], fill: '#dff1fb', ink: '#1d4f73', win: false,
+             kicker: 'Que pena!', sub: 'Gire mais uma vez', say: 'Que pena! Tente de novo!' }
   };
-  const ORDER = ['noel', 'doce1', 'nada', 'doce2', 'noel', 'doce1', 'nada', 'doce2'];
+  const ORDER = ['noel', 'doce1', 'nada', 'doce2'];
   const N = ORDER.length, SLICE = 360 / N;
+
+  /* ---------- Ilustracoes ---------- */
+  function spiral() {
+    let d = '';
+    for (let a = 0; a <= 3.6 * 2 * Math.PI; a += 0.15) {
+      const r = 2 + a * 1.06, x = 50 + r * Math.cos(a), y = 38 + r * Math.sin(a);
+      d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    return d;
+  }
+  function snowflake() {
+    let d = '';
+    for (let i = 0; i < 6; i++) {
+      const a = i * 60 * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a);
+      const P = (r, off, len) => { // ponta de um galho a partir do ponto r
+        const b = (i * 60 + off) * Math.PI / 180;
+        return [50 + ux * r + Math.sin(b) * len, 50 + uy * r - Math.cos(b) * len];
+      };
+      d += `M50 50L${(50 + ux * 42).toFixed(1)} ${(50 + uy * 42).toFixed(1)}`;
+      for (const r of [22, 32]) {
+        const L = P(r, 50, 11), Rr = P(r, -50, 11);
+        d += `M${(50 + ux * r).toFixed(1)} ${(50 + uy * r).toFixed(1)}L${L[0].toFixed(1)} ${L[1].toFixed(1)}`;
+        d += `M${(50 + ux * r).toFixed(1)} ${(50 + uy * r).toFixed(1)}L${Rr[0].toFixed(1)} ${Rr[1].toFixed(1)}`;
+      }
+    }
+    return d;
+  }
+  $('defs').innerHTML = `
+    <symbol id="ill-noel" viewBox="0 0 100 100">
+      <path d="M25 58Q21 92 50 99Q79 92 75 58Q62 73 50 71Q38 73 25 58Z" fill="#fff" stroke="#cfc5b4" stroke-width="1.6" stroke-linejoin="round"/>
+      <ellipse cx="50" cy="58" rx="19" ry="17" fill="#ffd2b3"/>
+      <circle cx="37" cy="65" r="4.2" fill="#ff8f8f" opacity=".65"/><circle cx="63" cy="65" r="4.2" fill="#ff8f8f" opacity=".65"/>
+      <circle cx="43" cy="59" r="2.7" fill="#2b1a12"/><circle cx="57" cy="59" r="2.7" fill="#2b1a12"/>
+      <circle cx="50" cy="65" r="4.8" fill="#f2877a"/>
+      <path d="M50 69Q40 64 30 72Q34 84 46 77Q50 75 50 69Z" fill="#fff" stroke="#cfc5b4" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M50 69Q60 64 70 72Q66 84 54 77Q50 75 50 69Z" fill="#fff" stroke="#cfc5b4" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M26 45Q27 13 56 10Q77 10 81 31Q71 22 66 28Q72 37 75 45Z" fill="#d81e3a" stroke="#9c1229" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="81" cy="31" r="8.5" fill="#fff" stroke="#cfc5b4" stroke-width="1.6"/>
+      <rect x="21" y="40" width="58" height="14" rx="7" fill="#fff" stroke="#cfc5b4" stroke-width="1.6"/>
+    </symbol>
+    <symbol id="ill-doce1" viewBox="0 0 100 100">
+      <clipPath id="cc"><circle cx="50" cy="51" r="26"/></clipPath>
+      <path d="M3 33Q17 50 3 69L31 59L31 43Z" fill="#ffb3cf" stroke="#e8749f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M97 33Q83 50 97 69L69 59L69 43Z" fill="#ffb3cf" stroke="#e8749f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="50" cy="51" r="26" fill="#e5243f"/>
+      <g clip-path="url(#cc)" stroke="#fff" stroke-width="7">
+        <path d="M10 -25L90 55M10 -7L90 73M10 11L90 91M10 29L90 109M10 47L90 127"/>
+      </g>
+      <circle cx="50" cy="51" r="26" fill="none" stroke="#a8142b" stroke-width="2.5"/>
+      <path d="M35 40Q40 32 50 30" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/>
+    </symbol>
+    <symbol id="ill-doce2" viewBox="0 0 100 100">
+      <rect x="46.5" y="62" width="7" height="36" rx="3.5" fill="#fff" stroke="#cfc5b4" stroke-width="1.6"/>
+      <circle cx="50" cy="38" r="31" fill="#fff"/>
+      <path d="${spiral()}" fill="none" stroke="#ff3d7f" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="50" cy="38" r="31" fill="none" stroke="#d92a6a" stroke-width="3"/>
+      <path d="M30 24Q36 15 46 12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+      <path d="M50 72L35 64L35 80Z M50 72L65 64L65 80Z" fill="#2e9e5b" stroke="#1c7040" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="50" cy="72" r="4.5" fill="#d81e3a" stroke="#9c1229" stroke-width="1.4"/>
+    </symbol>
+    <symbol id="ill-nada" viewBox="0 0 100 100">
+      <path d="${snowflake()}" fill="none" stroke="#4db3f2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="50" cy="50" r="6" fill="#fff" stroke="#4db3f2" stroke-width="3"/>
+    </symbol>`;
 
   /* ---------- Desenho da roleta ---------- */
   const C = 220, RADIUS = 206;
@@ -216,13 +281,15 @@
     el('path', { d: `M${C} ${C} L${x1} ${y1} A${RADIUS} ${RADIUS} 0 0 1 ${x2} ${y2} Z`,
                  fill: p.fill, stroke: 'rgba(255,255,255,.85)', 'stroke-width': 2 }, wheel);
     const g = el('g', { transform: `rotate(${mid} ${C} ${C})` }, wheel);
-    const t = el('text', { x: C, y: C - 100, fill: p.ink, 'text-anchor': 'middle', 'dominant-baseline': 'central',
-                           'font-family': 'Fredoka, Trebuchet MS, sans-serif', 'font-weight': 700, 'font-size': 23,
-                           transform: `rotate(-90 ${C} ${C - 100})` }, g);
-    t.textContent = p.label;
-    const em = el('text', { x: C, y: C - 177, 'text-anchor': 'middle', 'dominant-baseline': 'central',
-                            'font-size': 27, 'font-family': EMOJI_FONT }, g);
-    em.textContent = p.emoji;
+    const ly = p.lines.length === 1 ? [0] : [-14, 14];
+    p.lines.forEach((line, k) => {
+      const t = el('text', { x: C, y: C - 74 + ly[k], fill: p.ink, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+                             'font-family': 'Fredoka, Trebuchet MS, sans-serif', 'font-weight': 700,
+                             'font-size': p.lines.length === 1 ? 34 : 29 }, g);
+      t.textContent = line;
+    });
+    el('circle', { cx: C, cy: C - 152, r: 51, fill: '#fffaf0', stroke: '#f2c14e', 'stroke-width': 4 }, g);
+    el('use', { href: '#ill-' + (key === 'nada' ? 'nada' : key), x: C - 44, y: C - 152 - 44, width: 88, height: 88 }, g);
   });
 
   const rim = $('rim');
@@ -410,6 +477,8 @@
   // Duas voltas rapidas (720 graus) e depois desaceleracao ate parar em 360 a 720 graus.
   const V = 540, TA = 0.35;               // velocidade maxima (graus/s) e tempo de arranque
   const DA = V * TA / 2;                  // distancia percorrida no arranque
+  const FAST = 1440;                      // 4 voltas em velocidade maxima
+  const VC = 40, TCR = 3, DC = 0.5 * VC * TCR; // fase final "quase parando": 3 s, 60 graus
 
   function spin() {
     if (spinning) return;
@@ -423,11 +492,11 @@
     const center = idx * SLICE + SLICE / 2 + (Math.random() - .5) * SLICE * 0.6;
     const targetMod = ((-center % 360) + 360) % 360;
     const startR = R % 360;
-    const delta = (targetMod - startR + 360) % 360;
-    const D2 = 360 + delta;                                          // distancia da fase lenta
-    const TC = (720 - DA) / V;                                       // fase de velocidade constante
-    const TD = 2 * D2 / V;                                           // fase de desaceleracao
-    const total = TA + TC + TD;
+    const delta = (((targetMod - startR - DC) % 360) + 360) % 360;
+    const D2 = 720 + delta;                                          // distancia da desaceleracao
+    const TC = (FAST - DA) / V;                                      // fase de velocidade constante
+    const TD = 2 * D2 / (V + VC);                                    // desaceleracao ate VC
+    const total = TA + TC + TD + TCR;
     const t0 = performance.now();
     let last = Math.floor(startR / SLICE), kick = 0, prev = t0;
 
@@ -436,8 +505,9 @@
       let d, v;
       if (t < TA)            { d = 0.5 * (V / TA) * t * t; v = (V / TA) * t; }
       else if (t < TA + TC)  { d = DA + V * (t - TA); v = V; }
-      else if (t < total)    { const u = t - TA - TC; d = DA + V * TC + V * u - 0.5 * (V / TD) * u * u; v = V - (V / TD) * u; }
-      else                   { d = 720 + D2; v = 0; }
+      else if (t < TA + TC + TD) { const u = t - TA - TC; d = FAST + V * u - 0.5 * ((V - VC) / TD) * u * u; v = V - ((V - VC) / TD) * u; }
+      else if (t < total)    { const u = t - TA - TC - TD; d = FAST + D2 + VC * u - 0.5 * VC * u * u / TCR; v = VC * (1 - u / TCR); }
+      else                   { d = FAST + D2 + DC; v = 0; }
       R = startR + d;
       wheelEl.style.transform = `rotate(${R}deg)`;
 
@@ -466,7 +536,7 @@
   const overlay = $('overlay'), card = $('card');
   function showResult(key) {
     const p = PRIZES[key];
-    $('r-emoji').textContent = p.emoji;
+    $('r-use').setAttribute('href', '#ill-' + key);
     $('r-kicker').textContent = p.kicker;
     $('r-prize').textContent = p.label;
     $('r-sub').textContent = p.sub;

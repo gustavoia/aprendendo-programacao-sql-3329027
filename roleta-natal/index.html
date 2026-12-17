@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Roleta de Natal</title>
+<meta name="claude:search" content="Jogo de roleta com tema de Natal para tablet. A pessoa toca em GIRAR, a roleta dá duas voltas rápidas e desacelera até parar, e aparece o prêmio (Papai Noel, Doce 1, Doce 2 ou Nada) com som, voz e confete. Visual verde noite com luzes de Natal e botões grandes. Também chamado de wheel of fortune natalina.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<style>
+  /* Plano: noite verde de pinheiro, vermelho Natal e dourado. Layout: roleta grande ao lado do titulo e botao (paisagem) ou empilhados (retrato). */
+  :root {
+    --night: #072b1e;
+    --pine: #0f4a33;
+    --red: #c8102e;
+    --red-deep: #7a0a1e;
+    --gold: #f2c14e;
+    --cream: #fff6e4;
+    --font-display: "Mountains of Christmas", "Fredoka", Georgia, serif;
+    --font-body: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+    --size: min(90vw, 56vh);
+    color-scheme: dark;
+  }
+  @media (orientation: landscape) {
+    :root { --size: min(80vh, 54vw); }
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(ellipse at 50% 35%, var(--pine) 0%, var(--night) 70%, #04180f 100%);
+    color: var(--cream);
+    font-family: var(--font-body);
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  #snow, #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #snow { z-index: 0; }
+  #confetti { z-index: 60; }
+
+  .layout {
+    position: relative; z-index: 1;
+    height: 100%; width: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2.4vmin; padding: 2vmin 4vmin;
+  }
+  @media (orientation: landscape) {
+    .layout { flex-direction: row; gap: 6vmin; }
+  }
+
+  .panel { display: flex; flex-direction: column; align-items: center; gap: 4vmin; text-align: center; }
+
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(44px, 9vmin, 110px);
+    line-height: 1;
+    color: var(--cream);
+    text-shadow: 0 0 .4em rgba(242,193,78,.45), 0 .05em 0 var(--red-deep);
+    text-wrap: balance;
+  }
+
+  .wheel-wrap {
+    position: relative; flex: none;
+    width: var(--size); height: var(--size);
+    margin-top: calc(var(--size) * .08);
+    filter: drop-shadow(0 2vmin 3vmin rgba(0,0,0,.5));
+  }
+  .wheel-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #wheel { will-change: transform; }
+
+  .pointer { position: absolute; left: 50%; top: -8.5%; width: 10.5%; transform: translateX(-50%); z-index: 3; }
+  .pointer svg { position: static; width: 100%; height: auto; display: block; transform-origin: 50% 20%; }
+
+  .bulb { animation: blink 1.2s steps(1) infinite; }
+  .bulb.b { animation-delay: .6s; }
+  body.spinning .bulb { animation-duration: .35s; }
+  body.spinning .bulb.b { animation-delay: .175s; }
+  @keyframes blink { 0% { opacity: 1; } 50% { opacity: .22; } }
+
+  #spin {
+    appearance: none; cursor: pointer;
+    font-family: var(--font-body); font-weight: 700;
+    font-size: clamp(38px, 7.5vmin, 84px);
+    letter-spacing: .04em;
+    color: var(--cream);
+    background: linear-gradient(#e0243f, var(--red));
+    border: .09em solid var(--gold);
+    border-radius: 999px;
+    padding: .3em 1.5em;
+    min-width: 7em; min-height: 88px;
+    box-shadow: 0 .14em 0 var(--red-deep), 0 .3em .5em rgba(0,0,0,.45);
+    text-shadow: 0 .05em 0 rgba(0,0,0,.35);
+    transition: transform .08s, box-shadow .08s, filter .2s;
+  }
+  #spin:active:not(:disabled) { transform: translateY(.1em); box-shadow: 0 .04em 0 var(--red-deep), 0 .12em .3em rgba(0,0,0,.45); }
+  #spin:disabled { filter: saturate(.5) brightness(.8); cursor: default; }
+  button:focus-visible { outline: 5px solid var(--cream); outline-offset: 5px; }
+
+  /* Resultado */
+  #overlay {
+    position: fixed; inset: 0; z-index: 50;
+    display: none; align-items: center; justify-content: center;
+    padding: 4vmin;
+    background: rgba(3, 20, 12, .78);
+  }
+  #overlay.open { display: flex; }
+  .card {
+    width: min(92vw, 760px);
+    display: flex; flex-direction: column; align-items: center; gap: 2vmin;
+    padding: 5vmin 4vmin;
+    text-align: center;
+    background: linear-gradient(160deg, #165c40, #0b3a28);
+    border: .6vmin solid var(--gold);
+    border-radius: 5vmin;
+    box-shadow: 0 0 0 1vmin rgba(242,193,78,.18), 0 3vmin 8vmin rgba(0,0,0,.6);
+    animation: pop .55s cubic-bezier(.2, 1.4, .4, 1) both;
+  }
+  @keyframes pop { from { transform: scale(.55); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .card .emoji { font-size: clamp(110px, 24vmin, 260px); line-height: 1; font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; }
+  .card.win .emoji { animation: wobble 1.1s ease-in-out infinite; }
+  @keyframes wobble { 0%,100% { transform: rotate(-7deg) scale(1); } 50% { transform: rotate(7deg) scale(1.1); } }
+  .kicker { font-family: var(--font-display); font-weight: 700; font-size: clamp(40px, 8vmin, 92px); color: var(--gold); line-height: 1; }
+  .prize { font-weight: 700; font-size: clamp(54px, 12vmin, 140px); line-height: 1.05; color: var(--cream); }
+  .sub { font-weight: 500; font-size: clamp(26px, 4.6vmin, 52px); color: #cfe9d8; }
+  #ok {
+    appearance: none; cursor: pointer; margin-top: 1.5vmin;
+    font-family: var(--font-body); font-weight: 700;
+    font-size: clamp(38px, 7vmin, 76px);
+    color: #3b1d00; background: linear-gradient(#ffd96b, var(--gold));
+    border: 0; border-radius: 999px;
+    padding: .3em 1.8em; min-width: 5em; min-height: 88px;
+    box-shadow: 0 .12em 0 #a9791b, 0 .3em .5em rgba(0,0,0,.4);
+  }
+  #ok:active { transform: translateY(.08em); box-shadow: 0 .03em 0 #a9791b; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bulb, body.spinning .bulb { animation: none; }
+    .card.win .emoji { animation: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+
+<main class="layout">
+  <div class="wheel-wrap" id="wrap">
+    <svg id="wheel" viewBox="0 0 440 440" aria-hidden="true"></svg>
+    <svg id="rim" viewBox="0 0 440 440" aria-hidden="true"></svg>
+    <div class="pointer" id="pointer" aria-hidden="true">
+      <svg viewBox="0 0 60 80">
+        <path d="M11 24 L49 24 L30 74 Z" fill="#c8102e" stroke="#f2c14e" stroke-width="4" stroke-linejoin="round"/>
+        <circle cx="30" cy="17" r="14" fill="#f2c14e"/>
+        <circle cx="30" cy="17" r="7" fill="#8e0f22"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h1>Roleta de Natal</h1>
+    <button id="spin" type="button">GIRAR</button>
+  </div>
+</main>
+
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="r-prize">
+  <div class="card" id="card">
+    <div class="emoji" id="r-emoji"></div>
+    <div class="kicker" id="r-kicker"></div>
+    <div class="prize" id="r-prize"></div>
+    <div class="sub" id="r-sub"></div>
+    <button id="ok" type="button">OK</button>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+
+  const PRIZES = {
+    noel:  { label: 'Papai Noel', emoji: '🎅', fill: '#c8102e', ink: '#ffffff', win: true,
+             kicker: 'Parabéns!', sub: 'Você ganhou!', say: 'Parabéns! Você ganhou o Papai Noel!' },
+    doce1: { label: 'Doce 1', emoji: '🍬', fill: '#1e7a4c', ink: '#ffffff', win: true,
+             kicker: 'Parabéns!', sub: 'Você ganhou!', say: 'Parabéns! Você ganhou o doce um!' },
+    doce2: { label: 'Doce 2', emoji: '🍭', fill: '#f2c14e', ink: '#3b1d00', win: true,
+             kicker: 'Parabéns!', sub: 'Você ganhou!', say: 'Parabéns! Você ganhou o doce dois!' },
+    nada:  { label: 'Nada', emoji: '❄️', fill: '#f6f0e4', ink: '#6a1b2b', win: false,
+             kicker: 'Que pena!', sub: 'Não foi dessa vez', say: 'Que pena, não foi dessa vez. Tente de novo!' }
+  };
+  const ORDER = ['noel', 'doce1', 'nada', 'doce2', 'noel', 'doce1', 'nada', 'doce2'];
+  const N = ORDER.length, SLICE = 360 / N;
+
+  /* ---------- Desenho da roleta ---------- */
+  const C = 220, RADIUS = 206;
+  const pt = (a, r) => [C + r * Math.sin(a * Math.PI / 180), C - r * Math.cos(a * Math.PI / 180)];
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+
+  const wheel = $('wheel');
+  ORDER.forEach((key, i) => {
+    const p = PRIZES[key];
+    const a1 = i * SLICE, a2 = (i + 1) * SLICE, mid = a1 + SLICE / 2;
+    const [x1, y1] = pt(a1, RADIUS), [x2, y2] = pt(a2, RADIUS);
+    el('path', { d: `M${C} ${C} L${x1} ${y1} A${RADIUS} ${RADIUS} 0 0 1 ${x2} ${y2} Z`,
+                 fill: p.fill, stroke: 'rgba(255,255,255,.85)', 'stroke-width': 2 }, wheel);
+    const g = el('g', { transform: `rotate(${mid} ${C} ${C})` }, wheel);
+    const t = el('text', { x: C, y: C - 100, fill: p.ink, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+                           'font-family': 'Fredoka, Trebuchet MS, sans-serif', 'font-weight': 700, 'font-size': 23,
+                           transform: `rotate(-90 ${C} ${C - 100})` }, g);
+    t.textContent = p.label;
+    const em = el('text', { x: C, y: C - 177, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+                            'font-size': 27, 'font-family': EMOJI_FONT }, g);
+    em.textContent = p.emoji;
+  });
+
+  const rim = $('rim');
+  el('circle', { cx: C, cy: C, r: 213, fill: 'none', stroke: '#b8861b', 'stroke-width': 16 }, rim);
+  el('circle', { cx: C, cy: C, r: 213, fill: 'none', stroke: '#f2c14e', 'stroke-width': 12 }, rim);
+  el('circle', { cx: C, cy: C, r: 206, fill: 'none', stroke: 'rgba(0,0,0,.35)', 'stroke-width': 3 }, rim);
+  const BULBS = ['#ff4d5e', '#6df09a', '#fff3b0'];
+  for (let i = 0; i < 24; i++) {
+    const [bx, by] = pt(i * 15, 213);
+    el('circle', { cx: bx, cy: by, r: 4.6, fill: BULBS[i % 3], class: 'bulb' + (i % 2 ? ' b' : '') }, rim);
+  }
+  el('circle', { cx: C, cy: C, r: 40, fill: '#b8861b' }, rim);
+  el('circle', { cx: C, cy: C, r: 36, fill: '#f2c14e' }, rim);
+  el('circle', { cx: C, cy: C, r: 28, fill: '#8e0f22' }, rim);
+  const star = [];
+  for (let i = 0; i < 10; i++) {
+    const [sx, sy] = pt(i * 36, i % 2 ? 7 : 17);
+    star.push(`${sx},${sy}`);
+  }
+  el('polygon', { points: star.join(' '), fill: '#f2c14e' }, rim);
+
+  /* ---------- Audio ---------- */
+  let ac = null, master = null;
+  function audio() {
+    try {
+      if (!ac) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        master = ac.createGain();
+        master.gain.value = 0.9;
+        master.connect(ac.destination);
+      }
+      if (ac.state === 'suspended') ac.resume();
+    } catch (e) { ac = null; }
+    return ac;
+  }
+  function tone(freq, t0, dur, o = {}) {
+    if (!ac) return;
+    const { type = 'sine', vol = 0.2, attack = 0.005, to = null } = o;
+    const osc = ac.createOscillator(), g = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (to) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(master);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  }
+  function bell(freq, t0, vol = 0.18, dur = 1.3) {
+    tone(freq, t0, dur, { vol });
+    tone(freq * 2.01, t0, dur * 0.7, { vol: vol * 0.45 });
+    tone(freq * 3.2, t0, dur * 0.4, { vol: vol * 0.2 });
+  }
+  function tick(speed) {
+    if (!ac) return;
+    const v = Math.max(0.35, Math.min(1, speed / 500));
+    const t = ac.currentTime;
+    tone(1500, t, 0.05, { type: 'triangle', vol: 0.16 * v, to: 900 });
+    tone(260, t, 0.06, { type: 'sine', vol: 0.14 * v });
+  }
+  function whoosh() {
+    if (!ac) return;
+    const t = ac.currentTime, len = Math.floor(ac.sampleRate * 1.6);
+    const buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2200, t + 0.9);
+    f.frequency.exponentialRampToValueAtTime(500, t + 1.6);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.28, t + 0.5);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    src.connect(f); f.connect(g); g.connect(master); src.start(t);
+    // guizos de trenó
+    for (let i = 0; i < 7; i++) bell(2400 + Math.random() * 1400, t + i * 0.07, 0.05, 0.25);
+  }
+  function winSound(big) {
+    if (!ac) return;
+    const t = ac.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => bell(f, t + i * 0.13, 0.17, 1.4));
+    bell(1568, t + 0.75, 0.15, 1.8);
+    const n = big ? 26 : 16;
+    for (let i = 0; i < n; i++) bell(2200 + Math.random() * 1800, t + 0.5 + i * 0.09, 0.06, 0.35);
+    if (big) { bell(523.25, t + 1.1, 0.12, 1.6); bell(783.99, t + 1.1, 0.12, 1.6); bell(1046.5, t + 1.1, 0.12, 1.6); }
+  }
+  function loseSound() {
+    if (!ac) return;
+    const t = ac.currentTime;
+    [392, 329.63, 261.63].forEach((f, i) => tone(f, t + i * 0.26, 0.5, { type: 'triangle', vol: 0.2 }));
+  }
+  function say(text) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'pt-BR'; u.rate = 0.9; u.pitch = 1.05; u.volume = 1;
+      const v = speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang));
+      if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  /* ---------- Confete ---------- */
+  const cfc = $('confetti'), cf = cfc.getContext('2d');
+  const COLORS = ['#ff4d5e', '#f2c14e', '#62e08a', '#fff6e4', '#6fc3ff', '#ff9ad5'];
+  let parts = [], cfEmit = 0, cfBig = false, cfLast = 0, cfOn = false;
+  function sizeCf() {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    cfc.width = innerWidth * d; cfc.height = innerHeight * d;
+    cf.setTransform(d, 0, 0, d, 0, 0);
+  }
+  function addP(x, y, vx, vy, emoji) {
+    parts.push({ x, y, vx, vy, r: Math.random() * 6.28, vr: (Math.random() - .5) * 14,
+                 s: 9 + Math.random() * 9, c: COLORS[(Math.random() * COLORS.length) | 0], e: emoji || null });
+  }
+  function cannon(fromLeft, n) {
+    const H = innerHeight;
+    for (let i = 0; i < n; i++) {
+      const ang = (-(50 + Math.random() * 35)) * Math.PI / 180; // para cima
+      const sp = 1100 + Math.random() * 700;
+      const dir = fromLeft ? 1 : -1;
+      addP(fromLeft ? -10 : innerWidth + 10, H + 10, Math.cos(ang) * sp * dir, Math.sin(ang) * sp);
+    }
+  }
+  function celebrate(big) {
+    cfBig = big; cfEmit = big ? 3.2 : 2.2;
+    cannon(true, big ? 80 : 55); cannon(false, big ? 80 : 55);
+    if (big) {
+      const em = ['🎅', '🎄', '⭐', '🎁', '🔔'];
+      for (let i = 0; i < 16; i++) addP(Math.random() * innerWidth, -30 - Math.random() * 200, (Math.random() - .5) * 100, 150 + Math.random() * 120, em[i % em.length]);
+    }
+    if (!cfOn) { cfOn = true; cfLast = performance.now(); requestAnimationFrame(cfFrame); }
+  }
+  function cfFrame(now) {
+    const dt = Math.min((now - cfLast) / 1000, 0.05); cfLast = now;
+    const W = innerWidth, H = innerHeight;
+    cf.clearRect(0, 0, W, H);
+    if (cfEmit > 0) {
+      cfEmit -= dt;
+      for (let i = 0; i < (cfBig ? 4 : 2); i++) addP(Math.random() * W, -20, (Math.random() - .5) * 120, 120 + Math.random() * 160);
+    }
+    parts = parts.filter(p => p.y < H + 60);
+    for (const p of parts) {
+      p.vy += 500 * dt;
+      const k = Math.exp(-1.4 * dt);
+      p.vx *= k; p.vy *= k;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      cf.save();
+      cf.translate(p.x, p.y); cf.rotate(p.r);
+      if (p.e) { cf.font = `${p.s * 2.4}px ${EMOJI_FONT}`; cf.textAlign = 'center'; cf.textBaseline = 'middle'; cf.fillText(p.e, 0, 0); }
+      else { cf.scale(1, Math.cos(p.r * 1.7)); cf.fillStyle = p.c; cf.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.62); }
+      cf.restore();
+    }
+    if (parts.length || cfEmit > 0) requestAnimationFrame(cfFrame); else { cfOn = false; cf.clearRect(0, 0, W, H); }
+  }
+  function clearConfetti() { parts = []; cfEmit = 0; }
+
+  /* ---------- Neve ---------- */
+  const sc = $('snow'), sx = sc.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let flakes = [];
+  function sizeSnow() { sc.width = innerWidth; sc.height = innerHeight; }
+  function snowFrame() {
+    sx.clearRect(0, 0, sc.width, sc.height);
+    sx.fillStyle = 'rgba(255,255,255,.75)';
+    for (const f of flakes) {
+      f.y += f.v; f.x += Math.sin((f.y + f.p) / 60) * 0.35;
+      if (f.y > sc.height + 6) { f.y = -6; f.x = Math.random() * sc.width; }
+      sx.beginPath(); sx.arc(f.x, f.y, f.r, 0, 6.283); sx.fill();
+    }
+    requestAnimationFrame(snowFrame);
+  }
+  function initSnow() {
+    sizeSnow();
+    flakes = Array.from({ length: 55 }, () => ({ x: Math.random() * sc.width, y: Math.random() * sc.height,
+      r: 1.4 + Math.random() * 2.6, v: 0.25 + Math.random() * 0.7, p: Math.random() * 100 }));
+    if (!reduce) snowFrame();
+  }
+  addEventListener('resize', () => { sizeCf(); sizeSnow(); });
+
+  /* ---------- Giro ---------- */
+  const wheelEl = $('wheel'), pointerSvg = $('pointer').firstElementChild, spinBtn = $('spin');
+  let R = 0, spinning = false;
+
+  // Duas voltas rapidas (720 graus) e depois desaceleracao ate parar em 360 a 720 graus.
+  const V = 540, TA = 0.35;               // velocidade maxima (graus/s) e tempo de arranque
+  const DA = V * TA / 2;                  // distancia percorrida no arranque
+
+  function spin() {
+    if (spinning) return;
+    spinning = true;
+    spinBtn.disabled = true; spinBtn.textContent = 'GIRANDO';
+    document.body.classList.add('spinning');
+    audio(); whoosh();
+    try { speechSynthesis.cancel(); } catch (e) {}
+
+    const idx = Math.floor(Math.random() * N);                       // sorteio: 8 fatias, 25% por premio
+    const center = idx * SLICE + SLICE / 2 + (Math.random() - .5) * SLICE * 0.6;
+    const targetMod = ((-center % 360) + 360) % 360;
+    const startR = R % 360;
+    const delta = (targetMod - startR + 360) % 360;
+    const D2 = 360 + delta;                                          // distancia da fase lenta
+    const TC = (720 - DA) / V;                                       // fase de velocidade constante
+    const TD = 2 * D2 / V;                                           // fase de desaceleracao
+    const total = TA + TC + TD;
+    const t0 = performance.now();
+    let last = Math.floor(startR / SLICE), kick = 0, prev = t0;
+
+    function frame(now) {
+      const t = (now - t0) / 1000, dt = Math.min((now - prev) / 1000, 0.05); prev = now;
+      let d, v;
+      if (t < TA)            { d = 0.5 * (V / TA) * t * t; v = (V / TA) * t; }
+      else if (t < TA + TC)  { d = DA + V * (t - TA); v = V; }
+      else if (t < total)    { const u = t - TA - TC; d = DA + V * TC + V * u - 0.5 * (V / TD) * u * u; v = V - (V / TD) * u; }
+      else                   { d = 720 + D2; v = 0; }
+      R = startR + d;
+      wheelEl.style.transform = `rotate(${R}deg)`;
+
+      const cur = Math.floor(R / SLICE);
+      if (cur !== last) { last = cur; tick(v); kick = Math.min(1, 0.45 + v / 600); }
+      kick *= Math.exp(-dt * 13);
+      pointerSvg.style.transition = 'none';
+      pointerSvg.style.transform = `rotate(${-26 * kick}deg)`;
+
+      if (t < total) requestAnimationFrame(frame);
+      else finish(idx);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function finish(idx) {
+    R = R % 360;
+    wheelEl.style.transform = `rotate(${R}deg)`;
+    pointerSvg.style.transition = 'transform .25s';
+    pointerSvg.style.transform = 'rotate(0deg)';
+    document.body.classList.remove('spinning');
+    setTimeout(() => showResult(ORDER[idx]), 650);
+  }
+
+  /* ---------- Resultado ---------- */
+  const overlay = $('overlay'), card = $('card');
+  function showResult(key) {
+    const p = PRIZES[key];
+    $('r-emoji').textContent = p.emoji;
+    $('r-kicker').textContent = p.kicker;
+    $('r-prize').textContent = p.label;
+    $('r-sub').textContent = p.sub;
+    card.classList.toggle('win', p.win);
+    overlay.classList.add('open');
+    $('ok').focus({ preventScroll: true });
+    if (p.win) { celebrate(key === 'noel'); winSound(key === 'noel'); } else loseSound();
+    setTimeout(() => say(p.say), p.win ? 500 : 650);
+  }
+  $('ok').addEventListener('click', () => {
+    overlay.classList.remove('open');
+    clearConfetti();
+    try { speechSynthesis.cancel(); } catch (e) {}
+    spinning = false;
+    spinBtn.disabled = false; spinBtn.textContent = 'GIRAR';
+  });
+  spinBtn.addEventListener('click', spin);
+
+  sizeCf(); initSnow();
+  try { speechSynthesis.getVoices(); } catch (e) {}
+})();
+</script>
+</body>
+</html>

@@ -318,8 +318,10 @@
       if (!ac) {
         ac = new (window.AudioContext || window.webkitAudioContext)();
         master = ac.createGain();
-        master.gain.value = 0.9;
-        master.connect(ac.destination);
+        master.gain.value = 2.4;
+        const comp = ac.createDynamicsCompressor();   // evita distorcer com o volume mais alto
+        comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
+        master.connect(comp); comp.connect(ac.destination);
       }
       if (ac.state === 'suspended') ac.resume();
     } catch (e) { ac = null; }
@@ -477,7 +479,7 @@
   // Duas voltas rapidas (720 graus) e depois desaceleracao ate parar em 360 a 720 graus.
   const V = 540, TA = 0.35;               // velocidade maxima (graus/s) e tempo de arranque
   const DA = V * TA / 2;                  // distancia percorrida no arranque
-  const FAST = 1440;                      // 4 voltas em velocidade maxima
+  const FAST = 3960;                      // 11 voltas em velocidade maxima (cerca de 7 s)
   const VC = 40, TCR = 3, DC = 0.5 * VC * TCR; // fase final "quase parando": 3 s, 60 graus
 
   function spin() {
